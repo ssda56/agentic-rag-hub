@@ -4,10 +4,13 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
+from app.api.kbs import router as kbs_router
 from app.core.config import get_settings
 
 router = APIRouter()
 templates = Jinja2Templates(directory="web/templates")
+
+router.include_router(kbs_router)
 
 
 @router.get("/", response_class=HTMLResponse)
