@@ -3,7 +3,14 @@ from __future__ import annotations
 from pathlib import Path
 
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, FieldCondition, Filter, MatchValue, VectorParams
+from qdrant_client.models import (
+    Condition,
+    Distance,
+    FieldCondition,
+    Filter,
+    MatchValue,
+    VectorParams,
+)
 
 from app.core.config import get_settings
 
@@ -31,7 +38,7 @@ def ensure_collection(client: QdrantClient) -> None:
 
 
 def build_tenant_filter(kb_id: int, doc_type: str | None = None) -> Filter:
-    conditions = [FieldCondition(key="kb_id", match=MatchValue(value=kb_id))]
+    conditions: list[Condition] = [FieldCondition(key="kb_id", match=MatchValue(value=kb_id))]
     if doc_type:
         conditions.append(FieldCondition(key="doc_type", match=MatchValue(value=doc_type)))
     return Filter(must=conditions)
