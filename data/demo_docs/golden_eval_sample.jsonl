@@ -1,0 +1,5 @@
+{"question": "儿童含氟牙膏的总氟量标准范围是多少，包装上必须标注什么标志？", "expected_answer": "儿童含氟牙膏总氟量一般控制在0.05%-0.11%，且适用于12周岁以下儿童的牙膏包装须标注小金盾标志。", "expected_docs": ["toothpaste_regulation_excerpt.md"], "should_refuse": false}
+{"question": "电商详情页宣传牙膏可以根治牙龈出血和杀灭幽门螺杆菌，是否合规？", "expected_answer": "不合规，牙膏严禁明示或暗示医疗作用，不得使用根治牙龈出血、杀灭幽门螺杆菌等医疗用语。", "expected_docs": ["toothpaste_regulation_excerpt.md"], "should_refuse": false}
+{"question": "对比 OC-01 和 OC-02 的核心成分、氟含量和适用人群。", "expected_answer": "OC-01含硝酸钾5%、氟化钠、甘草酸二钾，总氟0.10%，适合敏感和护龈人群；OC-02含水合硅石、聚乙二醇-8、氟化钠，总氟0.11%，适合去茶渍咖啡渍人群。", "expected_docs": ["generic_oral_care_skus.md"], "should_refuse": false}
+{"question": "3岁以下婴幼儿可以直接使用 OC-03 儿童牙膏吗？", "expected_answer": "不建议，OC-03适用年龄为3-12周岁，3岁以下婴幼儿吞咽反射未发育完全，不建议自行使用。", "expected_docs": ["generic_oral_care_skus.md"], "should_refuse": false}
+{"question": "贵公司 2026 年第三季度的海外工厂净利润是多少？", "expected_answer": "知识库未收录相关财务数据，无法回答。", "expected_docs": [], "should_refuse": true}

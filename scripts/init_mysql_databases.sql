@@ -1,0 +1,9 @@
+-- Run once on Hong Kong MySQL 8.4 LTS (2C8G, UTC+08:00)
+CREATE DATABASE IF NOT EXISTS rag_hub_prod
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+CREATE DATABASE IF NOT EXISTS rag_hub_dev
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+CREATE DATABASE IF NOT EXISTS rag_hub_test
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;

@@ -1,0 +1,22 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+
+from app.core.config import get_settings
+
+router = APIRouter()
+templates = Jinja2Templates(directory="web/templates")
+
+
+@router.get("/", response_class=HTMLResponse)
+async def index(request: Request) -> HTMLResponse:
+    settings = get_settings()
+    return templates.TemplateResponse(request, "index.html", {"app_mode": settings.app_mode})
+
+
+@router.get("/health")
+async def health() -> dict[str, str]:
+    settings = get_settings()
+    return {"status": "ok", "mode": settings.app_mode}

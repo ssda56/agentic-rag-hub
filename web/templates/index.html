@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="mb-8 flex items-center justify-between border-b border-slate-200 pb-5">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight text-slate-900">Agentic RAG Hub</h1>
+    <p class="mt-1 text-sm text-slate-600">多租户知识库异步摄入 · 混合检索重排 · Pydantic AI 工具调用 · 自动化 Eval 评测</p>
+  </div>
+  <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+    Mode: {{ app_mode }}
+  </span>
+</header>
+
+<section class="grid grid-cols-1 gap-6 md:grid-cols-3">
+  <article class="rounded-xl border border-slate-200 bg-white p-5">
+    <h2 class="font-semibold text-slate-900">1. 知识库与异步文档摄入</h2>
+    <p class="mt-2 text-sm text-slate-600">支持 PDF / DOCX / Markdown 上传、SHA-256 秒传去重与父子分块索引。</p>
+  </article>
+  <article class="rounded-xl border border-slate-200 bg-white p-5">
+    <h2 class="font-semibold text-slate-900">2. 多轮 Agentic RAG 问答</h2>
+    <p class="mt-2 text-sm text-slate-600">Qdrant + BM25 混合重排、Function Calling 工具调用与 SSE 引用溯源。</p>
+  </article>
+  <article class="rounded-xl border border-slate-200 bg-white p-5">
+    <h2 class="font-semibold text-slate-900">3. 自动化 Eval 评测看板</h2>
+    <p class="mt-2 text-sm text-slate-600">A/B 策略对比 Recall@5、MRR、Faithfulness（mean/min）与 P95 延迟。</p>
+  </article>
+</section>
+{% endblock %}
