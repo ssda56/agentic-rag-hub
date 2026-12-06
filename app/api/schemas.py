@@ -62,3 +62,38 @@ class DocumentDeleteResponse(BaseModel):
     deleted: bool
     kb_id: int
     document_id: int
+
+
+class ChatSessionCreate(BaseModel):
+    title: str = Field(default="新对话", min_length=1, max_length=255)
+
+
+class ChatSessionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kb_id: int
+    title: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class ChatMessageResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    session_id: int
+    role: str
+    content: str
+    citations: list[dict[str, Any]] = Field(default_factory=list)
+    tool_traces: list[dict[str, Any]] = Field(default_factory=list)
+    ttft_ms: int | None = None
+    total_ms: int | None = None
+    token_usage: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime
+
+
+class ChatStreamRequest(BaseModel):
+    kb_id: int = Field(..., ge=1)
+    session_id: int | None = Field(default=None, ge=1)
+    message: str = Field(..., min_length=1, max_length=4000)

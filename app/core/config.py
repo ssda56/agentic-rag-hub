@@ -51,7 +51,7 @@ class Settings(BaseSettings):
         "https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank"
     )
     rerank_api_key: str = ""
-    rerank_model: str = "gte-rerank"
+    rerank_model: str = "gte-rerank-v2"
     vlm_base_url: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
     vlm_api_key: str = ""
     vlm_model: str = "qwen-vl-ocr"

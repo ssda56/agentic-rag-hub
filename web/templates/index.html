@@ -1,27 +1,741 @@
 {% extends "base.html" %}
 {% block content %}
-<header class="mb-8 flex items-center justify-between border-b border-slate-200 pb-5">
+<header class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
   <div>
-    <h1 class="text-2xl font-bold tracking-tight text-slate-900">Agentic RAG Hub</h1>
-    <p class="mt-1 text-sm text-slate-600">多租户知识库异步摄入 · 混合检索重排 · Pydantic AI 工具调用 · 自动化 Eval 评测</p>
+    <h1 class="text-xl font-bold tracking-tight text-slate-900">Agentic RAG Hub · 问答与合规工作台</h1>
+    <p class="mt-0.5 text-xs text-slate-600">多租户知识库异步摄入 · Qdrant + BM25 混合重排 · Pydantic AI 工具调用 · SSE 溯源流式问答</p>
   </div>
-  <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
-    Mode: {{ app_mode }}
-  </span>
+  <div class="flex items-center gap-2">
+    <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+      Mode: {{ app_mode }}
+    </span>
+  </div>
 </header>
 
-<section class="grid grid-cols-1 gap-6 md:grid-cols-3">
-  <article class="rounded-xl border border-slate-200 bg-white p-5">
-    <h2 class="font-semibold text-slate-900">1. 知识库与异步文档摄入</h2>
-    <p class="mt-2 text-sm text-slate-600">支持 PDF / DOCX / Markdown 上传、SHA-256 秒传去重与父子分块索引。</p>
-  </article>
-  <article class="rounded-xl border border-slate-200 bg-white p-5">
-    <h2 class="font-semibold text-slate-900">2. 多轮 Agentic RAG 问答</h2>
-    <p class="mt-2 text-sm text-slate-600">Qdrant + BM25 混合重排、Function Calling 工具调用与 SSE 引用溯源。</p>
-  </article>
-  <article class="rounded-xl border border-slate-200 bg-white p-5">
-    <h2 class="font-semibold text-slate-900">3. 自动化 Eval 评测看板</h2>
-    <p class="mt-2 text-sm text-slate-600">A/B 策略对比 Recall@5、MRR、Faithfulness（mean/min）与 P95 延迟。</p>
-  </article>
-</section>
+<div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+  <!-- Left Sidebar: KB Selector, Document Upload/Status, Sessions -->
+  <aside class="space-y-4 lg:col-span-4">
+    <!-- Knowledge Base Panel -->
+    <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-slate-800">知识库（租户隔离）</h2>
+        <button id="toggle-kb-form" type="button" class="text-xs font-medium text-indigo-600 hover:text-indigo-800">
+          + 新建知识库
+        </button>
+      </div>
+      <div class="mt-2.5">
+        <select id="kb-select" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"></select>
+      </div>
+      <form id="new-kb-form" class="mt-3 hidden space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+        <input id="kb-slug-input" type="text" required placeholder="唯一标识 slug（如 oral-care）" class="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs">
+        <input id="kb-name-input" type="text" required placeholder="知识库名称" class="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs">
+        <input id="kb-desc-input" type="text" placeholder="简介（可选）" class="w-full rounded border border-slate-300 px-2.5 py-1.5 text-xs">
+        <button type="submit" class="w-full rounded bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700">
+          创建知识库
+        </button>
+      </form>
+      <p id="kb-feedback" class="mt-2 hidden text-xs"></p>
+    </section>
+
+    <!-- Document Upload & State Machine Panel -->
+    <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-slate-800">文档管理与入库进度</h2>
+        <button id="refresh-docs-btn" type="button" class="text-xs text-slate-500 hover:text-slate-800">刷新</button>
+      </div>
+      <form id="upload-form" class="mt-2.5 space-y-2">
+        <input id="file-input" type="file" accept=".md,.docx,.pdf" required class="block w-full text-xs text-slate-600 file:mr-2 file:rounded file:border-0 file:bg-indigo-50 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100">
+        <div class="flex gap-2">
+          <select id="doc-type-select" class="flex-1 rounded border border-slate-300 bg-white px-2 py-1.5 text-xs">
+            <option value="general">通用文档 (general)</option>
+            <option value="regulation">法规标准 (regulation)</option>
+            <option value="product_manual">产品手册 (product_manual)</option>
+          </select>
+          <button id="upload-btn" type="submit" class="rounded bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700">
+            上传入库
+          </button>
+        </div>
+      </form>
+      <p id="upload-feedback" class="mt-2 hidden text-xs"></p>
+      <ul id="doc-list" class="mt-3 max-h-56 space-y-2 overflow-y-auto text-xs"></ul>
+    </section>
+
+    <!-- Sessions Panel -->
+    <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-slate-800">会话列表</h2>
+        <button id="new-session-btn" type="button" class="rounded bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">
+          + 新对话
+        </button>
+      </div>
+      <ul id="session-list" class="mt-2.5 max-h-52 space-y-1.5 overflow-y-auto text-xs"></ul>
+    </section>
+  </aside>
+
+  <!-- Right Main Pane: Multi-Turn SSE Chat Workbench -->
+  <section class="flex h-[78vh] flex-col rounded-xl border border-slate-200 bg-white shadow-sm lg:col-span-8">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+      <div>
+        <h2 id="chat-header-title" class="text-sm font-semibold text-slate-900">请选择或新建会话</h2>
+        <p id="chat-header-sub" class="text-xs text-slate-500">支持点击回答中的 [1] 角标展开原文档父块证据与页码</p>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" data-sample="儿童含氟牙膏的总氟量标准范围是多少，包装上必须标注什么标志？" class="sample-btn rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-700 hover:bg-slate-100">
+          示例1：查儿童含氟标准
+        </button>
+        <button type="button" data-sample="请帮我审查这条电商详情页文案是否合规：“本款牙膏可根治牙龈出血，有效杀灭幽门螺杆菌，实现牙釉质再生。”" class="sample-btn rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-700 hover:bg-slate-100">
+          示例2：审查医疗违规话术
+        </button>
+        <button type="button" data-sample="贵公司 2026 年第三季度的海外工厂净利润是多少？" class="sample-btn rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-700 hover:bg-slate-100">
+          示例3：测试安全拒答
+        </button>
+      </div>
+    </div>
+
+    <div id="messages-container" class="flex-1 space-y-4 overflow-y-auto px-4 py-4"></div>
+
+    <form id="chat-form" class="border-t border-slate-200 p-3">
+      <div class="flex gap-2">
+        <textarea id="chat-input" rows="2" placeholder="输入问题（Enter 发送，Shift+Enter 换行）..." class="flex-1 resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"></textarea>
+        <button id="send-btn" type="submit" class="self-end rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-400">
+          发送
+        </button>
+      </div>
+      <p id="chat-status" class="mt-1.5 hidden text-xs text-slate-500"></p>
+    </form>
+  </section>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const state = {
+    kbs: [],
+    currentKbId: null,
+    docs: [],
+    sessions: [],
+    currentSessionId: null,
+    streaming: false,
+    pollTimer: null,
+  };
+
+  const els = {
+    kbSelect: document.getElementById("kb-select"),
+    toggleKbForm: document.getElementById("toggle-kb-form"),
+    newKbForm: document.getElementById("new-kb-form"),
+    kbSlug: document.getElementById("kb-slug-input"),
+    kbName: document.getElementById("kb-name-input"),
+    kbDesc: document.getElementById("kb-desc-input"),
+    kbFeedback: document.getElementById("kb-feedback"),
+    uploadForm: document.getElementById("upload-form"),
+    fileInput: document.getElementById("file-input"),
+    docTypeSelect: document.getElementById("doc-type-select"),
+    uploadBtn: document.getElementById("upload-btn"),
+    uploadFeedback: document.getElementById("upload-feedback"),
+    refreshDocsBtn: document.getElementById("refresh-docs-btn"),
+    docList: document.getElementById("doc-list"),
+    newSessionBtn: document.getElementById("new-session-btn"),
+    sessionList: document.getElementById("session-list"),
+    chatHeaderTitle: document.getElementById("chat-header-title"),
+    chatHeaderSub: document.getElementById("chat-header-sub"),
+    messagesContainer: document.getElementById("messages-container"),
+    chatForm: document.getElementById("chat-form"),
+    chatInput: document.getElementById("chat-input"),
+    sendBtn: document.getElementById("send-btn"),
+    chatStatus: document.getElementById("chat-status"),
+  };
+
+  function clearNode(node) {
+    while (node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  }
+
+  function showFeedback(el, msg, isError = false) {
+    el.textContent = msg;
+    el.className = "mt-2 text-xs " + (isError ? "text-rose-600" : "text-emerald-700");
+    el.classList.remove("hidden");
+  }
+
+  function statusBadgeClasses(status) {
+    const map = {
+      INDEXED: "bg-emerald-100 text-emerald-800",
+      FAILED: "bg-rose-100 text-rose-800",
+      UPLOADED: "bg-slate-100 text-slate-700",
+      PARSING: "bg-amber-100 text-amber-800",
+      CHUNKING: "bg-amber-100 text-amber-800",
+      EMBEDDING: "bg-sky-100 text-sky-800",
+    };
+    return "rounded px-1.5 py-0.5 text-[10px] font-semibold " + (map[status] || "bg-slate-100 text-slate-700");
+  }
+
+  async function apiJson(url, options = {}) {
+    const res = await fetch(url, options);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.detail || "请求失败 (" + res.status + ")");
+    }
+    return data;
+  }
+
+  async function loadKbs(preferredKbId = null) {
+    state.kbs = await apiJson("/api/kbs");
+    clearNode(els.kbSelect);
+    if (!state.kbs.length) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "暂无知识库，请先新建";
+      els.kbSelect.appendChild(opt);
+      state.currentKbId = null;
+      renderDocs();
+      renderSessions();
+      return;
+    }
+    for (const kb of state.kbs) {
+      const opt = document.createElement("option");
+      opt.value = String(kb.id);
+      opt.textContent = kb.name + " (" + kb.slug + " · " + kb.document_count + " 篇)";
+      els.kbSelect.appendChild(opt);
+    }
+    const target = preferredKbId && state.kbs.some((k) => k.id === preferredKbId)
+      ? preferredKbId
+      : state.kbs[0].id;
+    state.currentKbId = target;
+    els.kbSelect.value = String(target);
+    await Promise.all([loadDocs(), loadSessions()]);
+  }
+
+  async function loadDocs() {
+    if (!state.currentKbId) {
+      state.docs = [];
+      renderDocs();
+      return;
+    }
+    state.docs = await apiJson("/api/kbs/" + state.currentKbId + "/documents");
+    renderDocs();
+    const hasPending = state.docs.some((d) => !["INDEXED", "FAILED"].includes(d.status));
+    if (hasPending && !state.pollTimer) {
+      state.pollTimer = setInterval(loadDocs, 2000);
+    } else if (!hasPending && state.pollTimer) {
+      clearInterval(state.pollTimer);
+      state.pollTimer = null;
+    }
+  }
+
+  function renderDocs() {
+    clearNode(els.docList);
+    if (!state.docs.length) {
+      const li = document.createElement("li");
+      li.className = "py-2 text-center text-slate-400";
+      li.textContent = "当前知识库暂无文档";
+      els.docList.appendChild(li);
+      return;
+    }
+    for (const doc of state.docs) {
+      const li = document.createElement("li");
+      li.className = "rounded-lg border border-slate-100 bg-slate-50 p-2";
+
+      const top = document.createElement("div");
+      top.className = "flex items-center justify-between gap-2";
+
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "truncate font-medium text-slate-800";
+      nameSpan.title = doc.filename;
+      nameSpan.textContent = doc.filename;
+
+      const badge = document.createElement("span");
+      badge.className = statusBadgeClasses(doc.status);
+      badge.textContent = doc.status;
+
+      top.appendChild(nameSpan);
+      top.appendChild(badge);
+      li.appendChild(top);
+
+      const meta = document.createElement("div");
+      meta.className = "mt-1 flex items-center justify-between text-[11px] text-slate-500";
+      const info = document.createElement("span");
+      info.textContent = "类型: " + doc.doc_type + " · " + doc.page_count + " 页";
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "text-rose-600 hover:text-rose-800";
+      delBtn.textContent = "删除";
+      delBtn.addEventListener("click", async () => {
+        if (!confirm("确认删除文档「" + doc.filename + "」并同步清理向量索引？")) return;
+        try {
+          await apiJson("/api/kbs/" + state.currentKbId + "/documents/" + doc.id, { method: "DELETE" });
+          await loadDocs();
+          await loadKbs(state.currentKbId);
+        } catch (err) {
+          showFeedback(els.uploadFeedback, err.message, true);
+        }
+      });
+
+      meta.appendChild(info);
+      meta.appendChild(delBtn);
+      li.appendChild(meta);
+
+      if (doc.error_message) {
+        const errP = document.createElement("p");
+        errP.className = "mt-1 break-all text-[11px] text-rose-600";
+        errP.textContent = doc.error_message;
+        li.appendChild(errP);
+      }
+
+      els.docList.appendChild(li);
+    }
+  }
+
+  async function loadSessions(preferredSessionId = null) {
+    if (!state.currentKbId) {
+      state.sessions = [];
+      state.currentSessionId = null;
+      renderSessions();
+      clearNode(els.messagesContainer);
+      return;
+    }
+    state.sessions = await apiJson("/api/kbs/" + state.currentKbId + "/sessions");
+    if (preferredSessionId && state.sessions.some((s) => s.id === preferredSessionId)) {
+      state.currentSessionId = preferredSessionId;
+    } else if (state.sessions.length) {
+      state.currentSessionId = state.sessions[0].id;
+    } else {
+      state.currentSessionId = null;
+    }
+    renderSessions();
+    if (state.currentSessionId) {
+      await loadMessages(state.currentSessionId);
+    } else {
+      els.chatHeaderTitle.textContent = "新对话（发送消息自动创建会话）";
+      clearNode(els.messagesContainer);
+    }
+  }
+
+  function renderSessions() {
+    clearNode(els.sessionList);
+    if (!state.sessions.length) {
+      const li = document.createElement("li");
+      li.className = "py-2 text-center text-slate-400";
+      li.textContent = "暂无历史会话";
+      els.sessionList.appendChild(li);
+      return;
+    }
+    for (const sess of state.sessions) {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const active = sess.id === state.currentSessionId;
+      btn.className =
+        "w-full truncate rounded-lg px-2.5 py-2 text-left transition " +
+        (active ? "bg-indigo-50 font-semibold text-indigo-800" : "text-slate-700 hover:bg-slate-100");
+      btn.textContent = sess.title;
+      btn.addEventListener("click", async () => {
+        state.currentSessionId = sess.id;
+        renderSessions();
+        await loadMessages(sess.id);
+      });
+      li.appendChild(btn);
+      els.sessionList.appendChild(li);
+    }
+  }
+
+  async function loadMessages(sessionId) {
+    const sess = state.sessions.find((s) => s.id === sessionId);
+    els.chatHeaderTitle.textContent = sess ? sess.title : "会话 #" + sessionId;
+    const msgs = await apiJson(
+      "/api/sessions/" + sessionId + "/messages?kb_id=" + state.currentKbId
+    );
+    clearNode(els.messagesContainer);
+    for (const msg of msgs) {
+      appendMessageCard(msg);
+    }
+    els.messagesContainer.scrollTop = els.messagesContainer.scrollHeight;
+  }
+
+  function renderTextWithCitations(container, text, citations, drawerEl) {
+    clearNode(container);
+    const citationMap = new Map();
+    for (const c of citations || []) {
+      citationMap.set(Number(c.index), c);
+    }
+    const regex = /\[(\d+)\]/g;
+    let lastIndex = 0;
+    let match;
+    while ((match = regex.exec(text)) !== null) {
+      if (match.index > lastIndex) {
+        container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+      }
+      const idx = Number(match[1]);
+      const cit = citationMap.get(idx);
+      if (cit) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className =
+          "mx-0.5 inline-flex items-center rounded bg-indigo-100 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-200";
+        btn.textContent = "[" + idx + "]";
+        btn.title = cit.document_name + " · 第" + cit.page_no + "页";
+        btn.addEventListener("click", () => showCitationDetail(drawerEl, cit));
+        container.appendChild(btn);
+      } else {
+        container.appendChild(document.createTextNode(match[0]));
+      }
+      lastIndex = regex.lastIndex;
+    }
+    if (lastIndex < text.length) {
+      container.appendChild(document.createTextNode(text.slice(lastIndex)));
+    }
+  }
+
+  function showCitationDetail(drawerEl, cit) {
+    clearNode(drawerEl);
+    drawerEl.classList.remove("hidden");
+
+    const header = document.createElement("div");
+    header.className = "flex items-center justify-between gap-2 border-b border-indigo-100 pb-1.5";
+
+    const title = document.createElement("span");
+    title.className = "text-xs font-semibold text-indigo-900";
+    const scoreText = cit.rerank_score !== null && cit.rerank_score !== undefined
+      ? " · Rerank " + Number(cit.rerank_score).toFixed(3)
+      : "";
+    title.textContent =
+      "[" + cit.index + "] " + cit.document_name + " · 第 " + cit.page_no + " 页" +
+      (cit.section_title ? " · " + cit.section_title : "") + scoreText;
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "text-xs text-slate-500 hover:text-slate-800";
+    closeBtn.textContent = "收起";
+    closeBtn.addEventListener("click", () => drawerEl.classList.add("hidden"));
+
+    header.appendChild(title);
+    header.appendChild(closeBtn);
+    drawerEl.appendChild(header);
+
+    const body = document.createElement("pre");
+    body.className = "mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-700";
+    body.textContent = cit.parent_content || cit.snippet || "";
+    drawerEl.appendChild(body);
+  }
+
+  function renderTracesDetails(container, traces, metrics) {
+    clearNode(container);
+    if ((!traces || !traces.length) && !metrics) {
+      container.classList.add("hidden");
+      return;
+    }
+    container.classList.remove("hidden");
+
+    const details = document.createElement("details");
+    details.className = "rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs";
+
+    const summary = document.createElement("summary");
+    summary.className = "cursor-pointer select-none font-medium text-slate-600";
+    const parts = ["Agent 工具轨迹 (" + (traces ? traces.length : 0) + " 次调用)"];
+    if (metrics && metrics.ttft_ms !== null && metrics.ttft_ms !== undefined) {
+      parts.push("TTFT " + metrics.ttft_ms + " ms");
+    }
+    if (metrics && metrics.total_ms !== null && metrics.total_ms !== undefined) {
+      parts.push("总耗时 " + metrics.total_ms + " ms");
+    }
+    if (metrics && metrics.token_usage && metrics.token_usage.total_tokens) {
+      parts.push("Tokens " + metrics.token_usage.total_tokens);
+    }
+    summary.textContent = parts.join(" · ");
+    details.appendChild(summary);
+
+    const list = document.createElement("div");
+    list.className = "mt-2 space-y-2";
+    for (const t of traces || []) {
+      const card = document.createElement("div");
+      card.className = "rounded border border-slate-200 bg-white p-2";
+
+      const line1 = document.createElement("div");
+      line1.className = "flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-slate-800";
+      const left = document.createElement("span");
+      left.className = "font-semibold text-indigo-700";
+      left.textContent = t.tool_name;
+      const right = document.createElement("span");
+      right.className = "text-slate-500";
+      const rerankInfo = t.top_rerank_score !== null && t.top_rerank_score !== undefined
+        ? " · top_rerank=" + Number(t.top_rerank_score).toFixed(3)
+        : "";
+      right.textContent = "命中 " + t.hit_count + " · " + t.latency_ms + " ms" + rerankInfo + (t.should_refuse ? " · 触发拒答" : "");
+      line1.appendChild(left);
+      line1.appendChild(right);
+      card.appendChild(line1);
+
+      const argsPre = document.createElement("pre");
+      argsPre.className = "mt-1 overflow-x-auto whitespace-pre-wrap font-mono text-[11px] text-slate-600";
+      argsPre.textContent = JSON.stringify(t.arguments || {}, null, 2);
+      card.appendChild(argsPre);
+
+      list.appendChild(card);
+    }
+    details.appendChild(list);
+    container.appendChild(details);
+  }
+
+  function appendMessageCard(msg) {
+    const wrapper = document.createElement("div");
+    const isUser = msg.role === "user";
+    wrapper.className = "flex flex-col " + (isUser ? "items-end" : "items-start");
+
+    const bubble = document.createElement("div");
+    bubble.className = isUser
+      ? "max-w-[85%] rounded-2xl bg-indigo-600 px-4 py-2.5 text-sm text-white whitespace-pre-wrap"
+      : "w-full max-w-[92%] rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-sm";
+
+    const contentEl = document.createElement("div");
+    contentEl.className = "whitespace-pre-wrap leading-relaxed";
+    bubble.appendChild(contentEl);
+
+    const citationDrawer = document.createElement("div");
+    citationDrawer.className = "mt-3 hidden rounded-lg border border-indigo-200 bg-indigo-50/60 p-3";
+
+    const citationPills = document.createElement("div");
+    citationPills.className = "mt-2.5 flex flex-wrap gap-1.5";
+
+    const traceBox = document.createElement("div");
+    traceBox.className = "mt-2.5 hidden";
+
+    if (isUser) {
+      contentEl.textContent = msg.content || "";
+    } else {
+      renderTextWithCitations(contentEl, msg.content || "", msg.citations || [], citationDrawer);
+      if (msg.citations && msg.citations.length) {
+        for (const cit of msg.citations) {
+          const pill = document.createElement("button");
+          pill.type = "button";
+          pill.className = "rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] text-indigo-800 hover:bg-indigo-100";
+          pill.textContent = "[" + cit.index + "] " + cit.document_name + " p." + cit.page_no;
+          pill.addEventListener("click", () => showCitationDetail(citationDrawer, cit));
+          citationPills.appendChild(pill);
+        }
+        bubble.appendChild(citationPills);
+      }
+      bubble.appendChild(citationDrawer);
+      bubble.appendChild(traceBox);
+      renderTracesDetails(traceBox, msg.tool_traces || [], {
+        ttft_ms: msg.ttft_ms,
+        total_ms: msg.total_ms,
+        token_usage: msg.token_usage,
+      });
+    }
+
+    wrapper.appendChild(bubble);
+    els.messagesContainer.appendChild(wrapper);
+
+    return { contentEl, citationPills, citationDrawer, traceBox, bubble };
+  }
+
+  async function sendChatMessage(text) {
+    const clean = text.trim();
+    if (!clean || state.streaming) return;
+    if (!state.currentKbId) {
+      showFeedback(els.kbFeedback, "请先选择或创建一个知识库", true);
+      return;
+    }
+
+    state.streaming = true;
+    els.sendBtn.disabled = true;
+    els.chatStatus.textContent = "正在检索知识库并生成回答...";
+    els.chatStatus.classList.remove("hidden");
+
+    appendMessageCard({ role: "user", content: clean });
+    const assistantDom = appendMessageCard({ role: "assistant", content: "", citations: [], tool_traces: [] });
+    els.messagesContainer.scrollTop = els.messagesContainer.scrollHeight;
+
+    let fullText = "";
+    let citations = [];
+    const traces = [];
+
+    try {
+      const response = await fetch("/api/chat/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kb_id: state.currentKbId,
+          session_id: state.currentSessionId,
+          message: clean,
+        }),
+      });
+      if (!response.ok || !response.body) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.detail || "SSE 流式连接失败 (" + response.status + ")");
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let splitIdx;
+        while ((splitIdx = buffer.indexOf("\n\n")) !== -1) {
+          const rawEvent = buffer.slice(0, splitIdx);
+          buffer = buffer.slice(splitIdx + 2);
+
+          let eventName = "message";
+          const dataLines = [];
+          for (const line of rawEvent.split("\n")) {
+            if (line.startsWith("event:")) {
+              eventName = line.slice(6).trim();
+            } else if (line.startsWith("data:")) {
+              dataLines.push(line.slice(5).trim());
+            }
+          }
+          if (!dataLines.length) continue;
+          const payload = JSON.parse(dataLines.join("\n"));
+
+          if (eventName === "trace") {
+            traces.push(payload);
+            renderTracesDetails(assistantDom.traceBox, traces, null);
+          } else if (eventName === "citations") {
+            citations = payload.citations || [];
+            clearNode(assistantDom.citationPills);
+            if (citations.length) {
+              for (const cit of citations) {
+                const pill = document.createElement("button");
+                pill.type = "button";
+                pill.className = "rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] text-indigo-800 hover:bg-indigo-100";
+                pill.textContent = "[" + cit.index + "] " + cit.document_name + " p." + cit.page_no;
+                pill.addEventListener("click", () => showCitationDetail(assistantDom.citationDrawer, cit));
+                assistantDom.citationPills.appendChild(pill);
+              }
+              if (!assistantDom.citationPills.parentNode) {
+                assistantDom.bubble.insertBefore(assistantDom.citationPills, assistantDom.citationDrawer);
+              }
+            }
+          } else if (eventName === "delta") {
+            fullText += payload.delta || "";
+            renderTextWithCitations(assistantDom.contentEl, fullText, citations, assistantDom.citationDrawer);
+            els.messagesContainer.scrollTop = els.messagesContainer.scrollHeight;
+          } else if (eventName === "done") {
+            renderTracesDetails(assistantDom.traceBox, traces, payload);
+            if (payload.session_id && payload.session_id !== state.currentSessionId) {
+              state.currentSessionId = payload.session_id;
+              await loadSessions(payload.session_id);
+            }
+          } else if (eventName === "error") {
+            assistantDom.contentEl.textContent = payload.error || "生成失败";
+          }
+        }
+      }
+    } catch (err) {
+      assistantDom.contentEl.textContent = "请求异常：" + err.message;
+    } finally {
+      state.streaming = false;
+      els.sendBtn.disabled = false;
+      els.chatStatus.classList.add("hidden");
+    }
+  }
+
+  // Event bindings
+  els.toggleKbForm.addEventListener("click", () => {
+    els.newKbForm.classList.toggle("hidden");
+  });
+
+  els.newKbForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const created = await apiJson("/api/kbs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug: els.kbSlug.value.trim(),
+          name: els.kbName.value.trim(),
+          description: els.kbDesc.value.trim(),
+        }),
+      });
+      els.kbSlug.value = "";
+      els.kbName.value = "";
+      els.kbDesc.value = "";
+      els.newKbForm.classList.add("hidden");
+      showFeedback(els.kbFeedback, "知识库创建成功：" + created.name);
+      await loadKbs(created.id);
+    } catch (err) {
+      showFeedback(els.kbFeedback, err.message, true);
+    }
+  });
+
+  els.kbSelect.addEventListener("change", async () => {
+    state.currentKbId = els.kbSelect.value ? Number(els.kbSelect.value) : null;
+    await Promise.all([loadDocs(), loadSessions()]);
+  });
+
+  els.refreshDocsBtn.addEventListener("click", loadDocs);
+
+  els.uploadForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!state.currentKbId) {
+      showFeedback(els.uploadFeedback, "请先选择知识库", true);
+      return;
+    }
+    const file = els.fileInput.files && els.fileInput.files[0];
+    if (!file) return;
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("doc_type", els.docTypeSelect.value);
+    els.uploadBtn.disabled = true;
+    try {
+      const res = await apiJson("/api/kbs/" + state.currentKbId + "/documents", {
+        method: "POST",
+        body: formData,
+      });
+      const msg = res.deduplicated
+        ? "秒传去重命中：文档 #" + res.document_id + "（状态 " + res.status + "）"
+        : "已入队异步处理：文档 #" + res.document_id + "（任务 " + res.job_id + "）";
+      showFeedback(els.uploadFeedback, msg);
+      els.fileInput.value = "";
+      await loadDocs();
+      await loadKbs(state.currentKbId);
+    } catch (err) {
+      showFeedback(els.uploadFeedback, err.message, true);
+    } finally {
+      els.uploadBtn.disabled = false;
+    }
+  });
+
+  els.newSessionBtn.addEventListener("click", async () => {
+    if (!state.currentKbId) return;
+    const created = await apiJson("/api/kbs/" + state.currentKbId + "/sessions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "新对话" }),
+    });
+    await loadSessions(created.id);
+  });
+
+  els.chatForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = els.chatInput.value;
+    els.chatInput.value = "";
+    await sendChatMessage(text);
+  });
+
+  els.chatInput.addEventListener("keydown", async (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      const text = els.chatInput.value;
+      els.chatInput.value = "";
+      await sendChatMessage(text);
+    }
+  });
+
+  for (const btn of document.querySelectorAll(".sample-btn")) {
+    btn.addEventListener("click", () => {
+      const sample = btn.getAttribute("data-sample") || "";
+      els.chatInput.value = sample;
+      els.chatInput.focus();
+    });
+  }
+
+  loadKbs().catch((err) => showFeedback(els.kbFeedback, err.message, true));
+})();
+</script>
 {% endblock %}
