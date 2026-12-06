@@ -68,6 +68,7 @@ def split_markdown_parent_child(
                     _make_bundle(
                         title,
                         parent_buf,
+                        parent_max_chars,
                         child_max_chars,
                         child_overlap,
                         page_start=page_start,
@@ -82,6 +83,7 @@ def split_markdown_parent_child(
                 _make_bundle(
                     title,
                     parent_buf,
+                    parent_max_chars,
                     child_max_chars,
                     child_overlap,
                     page_start=page_start,
@@ -131,55 +133,88 @@ def split_pages_parent_child(
 def _is_markdown_table(block: str) -> bool:
     lines = [line.strip() for line in block.splitlines() if line.strip()]
     return (
-        len(lines) >= 2
+        len(lines) >= 3
         and lines[0].startswith("|")
         and re.match(r"^\|[\s:|-]+\|?$", lines[1]) is not None
+        and all(line.startswith("|") for line in lines[2:])
     )
 
 
-def _split_markdown_table_children(table_text: str, child_max_chars: int) -> list[str]:
+def _format_table_with_title(title: str, table_text: str) -> str:
+    clean_title = title.strip()
+    if not clean_title or clean_title == "正文":
+        return table_text
+    return f"## {clean_title}\n{table_text}"
+
+
+def _split_markdown_table_children(table_text: str, max_chars: int, title: str = "") -> list[str]:
     lines = [line.strip() for line in table_text.splitlines() if line.strip()]
-    if len(lines) <= 2 or len(table_text) <= child_max_chars:
-        return [table_text]
+    if len(lines) <= 2 or len(table_text) <= max_chars:
+        return [_format_table_with_title(title, table_text)]
     header = "\n".join(lines[:2])
     children: list[str] = []
     current_rows: list[str] = []
     for row in lines[2:]:
         candidate = "\n".join([header, *current_rows, row])
-        if current_rows and len(candidate) > child_max_chars:
-            children.append("\n".join([header, *current_rows]))
+        if current_rows and len(candidate) > max_chars:
+            children.append(_format_table_with_title(title, "\n".join([header, *current_rows])))
             current_rows = [row]
         else:
             current_rows.append(row)
     if current_rows:
-        children.append("\n".join([header, *current_rows]))
+        children.append(_format_table_with_title(title, "\n".join([header, *current_rows])))
+    return children
+
+
+def _split_sliding_window(text: str, child_max_chars: int, child_overlap: int) -> list[str]:
+    if len(text) <= child_max_chars:
+        return [text]
+    children: list[str] = []
+    step = max(child_max_chars - child_overlap, 50)
+    start = 0
+    while start < len(text):
+        piece = text[start : start + child_max_chars].strip()
+        if piece:
+            children.append(piece)
+        if start + child_max_chars >= len(text):
+            break
+        start += step
     return children
 
 
 def _make_bundle(
     title: str,
     parent_text: str,
+    parent_max_chars: int,
     child_max_chars: int,
     child_overlap: int,
     *,
     page_start: int = 1,
     page_end: int = 1,
 ) -> ChunkBundle:
-    if len(parent_text) <= child_max_chars:
+    if _is_markdown_table(parent_text):
+        if len(parent_text) <= parent_max_chars:
+            children = [_format_table_with_title(title, parent_text)]
+        else:
+            children = _split_markdown_table_children(parent_text, parent_max_chars, title=title)
+    elif len(parent_text) <= child_max_chars:
         children = [parent_text]
-    elif _is_markdown_table(parent_text):
-        children = _split_markdown_table_children(parent_text, child_max_chars)
     else:
-        children = []
-        step = max(child_max_chars - child_overlap, 50)
-        start = 0
-        while start < len(parent_text):
-            piece = parent_text[start : start + child_max_chars].strip()
-            if piece:
-                children.append(piece)
-            if start + child_max_chars >= len(parent_text):
-                break
-            start += step
+        blocks = [b.strip() for b in re.split(r"\n{2,}", parent_text) if b.strip()]
+        if any(_is_markdown_table(block) for block in blocks):
+            children = []
+            for block in blocks:
+                if _is_markdown_table(block):
+                    if len(block) <= parent_max_chars:
+                        children.append(_format_table_with_title(title, block))
+                    else:
+                        children.extend(
+                            _split_markdown_table_children(block, parent_max_chars, title=title)
+                        )
+                else:
+                    children.extend(_split_sliding_window(block, child_max_chars, child_overlap))
+        else:
+            children = _split_sliding_window(parent_text, child_max_chars, child_overlap)
     return ChunkBundle(
         section_title=title,
         page_start=page_start,
