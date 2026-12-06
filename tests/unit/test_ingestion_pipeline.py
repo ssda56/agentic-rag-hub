@@ -298,8 +298,8 @@ async def test_seed_demo_is_idempotent(
     assert report1.parent_chunks_total >= 2
     assert report1.child_chunks_total >= report1.parent_chunks_total
     assert report1.qdrant_points_total == report1.child_chunks_total
-    assert report1.eval_cases_total == 5
-    assert report1.eval_cases_inserted_now == 5
+    assert report1.eval_cases_total == 23
+    assert report1.eval_cases_inserted_now == 23
 
     # Re-run seed_demo -> must skip already indexed docs and existing eval cases
     report2 = await seed_demo(
@@ -314,5 +314,5 @@ async def test_seed_demo_is_idempotent(
     assert report2.documents_indexed_now == 0
     assert report2.documents_skipped_existing == 2
     assert report2.qdrant_points_total == report1.qdrant_points_total
-    assert report2.eval_cases_total == 5
+    assert report2.eval_cases_total == 23
     assert report2.eval_cases_inserted_now == 0

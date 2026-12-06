@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -97,3 +97,45 @@ class ChatStreamRequest(BaseModel):
     kb_id: int = Field(..., ge=1)
     session_id: int | None = Field(default=None, ge=1)
     message: str = Field(..., min_length=1, max_length=4000)
+
+
+class EvalCaseCreate(BaseModel):
+    dataset_version: str = Field(default="v1", min_length=1, max_length=32)
+    question: str = Field(..., min_length=1, max_length=2000)
+    expected_answer: str = Field(..., min_length=1, max_length=4000)
+    expected_doc_ids: list[str] = Field(default_factory=list)
+    should_refuse: bool = False
+
+
+class EvalCaseResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kb_id: int
+    dataset_version: str
+    question: str
+    expected_answer: str
+    expected_doc_ids: list[str]
+    should_refuse: bool
+    created_at: datetime
+
+
+class EvalRunCreate(BaseModel):
+    strategy_name: Literal["dense_only", "hybrid_rerank"]
+    dataset_version: str = Field(default="v1", min_length=1, max_length=32)
+
+
+class EvalRunSummaryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kb_id: int
+    strategy_name: str
+    strategy_config: dict[str, Any]
+    metrics_summary: dict[str, Any]
+    gate_passed: bool
+    created_at: datetime
+
+
+class EvalRunDetailResponse(EvalRunSummaryResponse):
+    case_results: list[dict[str, Any]] = Field(default_factory=list)

@@ -59,6 +59,22 @@ def summarize_eval_cases(
             "p95": round(float(np.percentile(lat, 95)), 1),
         }
 
+    if "ttft_ms" in df.columns:
+        ttft = df["ttft_ms"].to_numpy(dtype=float)
+        metrics["ttft_ms"] = {
+            "mean": round(float(np.mean(ttft)), 1),
+            "p95": round(float(np.percentile(ttft, 95)), 1),
+        }
+
+    if "refusal_correct" in df.columns:
+        refusal_series = df["refusal_correct"].dropna()
+        if len(refusal_series) > 0:
+            ref_arr = refusal_series.to_numpy(dtype=float)
+            metrics["refusal_accuracy"] = {
+                "mean": round(float(np.mean(ref_arr)), 4),
+                "min": round(float(np.min(ref_arr)), 4),
+            }
+
     checks = {
         "recall_at_5": metrics.get("recall_at_5", {}).get("mean", 0.0) >= gate.recall_at_k_min_mean,
         "mrr": metrics.get("mrr", {}).get("mean", 0.0) >= gate.mrr_min_mean,

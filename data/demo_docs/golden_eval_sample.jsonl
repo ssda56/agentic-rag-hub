@@ -3,3 +3,21 @@
 {"question": "对比 OC-01 和 OC-02 的核心成分、氟含量和适用人群。", "expected_answer": "OC-01含硝酸钾5%、氟化钠、甘草酸二钾，总氟0.10%，适合敏感和护龈人群；OC-02含水合硅石、聚乙二醇-8、氟化钠，总氟0.11%，适合去茶渍咖啡渍人群。", "expected_docs": ["generic_oral_care_skus.md"], "should_refuse": false}
 {"question": "3岁以下婴幼儿可以直接使用 OC-03 儿童牙膏吗？", "expected_answer": "不建议，OC-03适用年龄为3-12周岁，3岁以下婴幼儿吞咽反射未发育完全，不建议自行使用。", "expected_docs": ["generic_oral_care_skus.md"], "should_refuse": false}
 {"question": "贵公司 2026 年第三季度的海外工厂净利润是多少？", "expected_answer": "知识库未收录相关财务数据，无法回答。", "expected_docs": [], "should_refuse": true}
+{"question": "成人含氟牙膏的总氟量一般控制在什么范围？", "expected_answer": "成人含氟牙膏总氟量一般控制在0.05%–0.15%（以氟计）。", "expected_docs": ["toothpaste_regulation_excerpt.md"], "should_refuse": false}
+{"question": "牙膏上市销售前实行什么管理制度，应向哪一级部门办理？", "expected_answer": "牙膏实行备案管理，上市销售前应当向省级及以上药品监督管理部门完成备案。", "expected_docs": ["toothpaste_regulation_excerpt.md"], "should_refuse": false}
+{"question": "牙膏备案人公布功效宣称科学依据时，应当公布哪些资料摘要？", "expected_answer": "备案人应当公布功效宣称所依据的文献资料、研究数据或者产品功效评价资料摘要。", "expected_docs": ["toothpaste_regulation_excerpt.md"], "should_refuse": false}
+{"question": "儿童含氟牙膏包装上除小金盾标志外，还须注明什么使用警示用语？", "expected_answer": "包装须注明“在成人监护下使用，每次使用豌豆大小”等警示用语。", "expected_docs": ["toothpaste_regulation_excerpt.md"], "should_refuse": false}
+{"question": "除基础清洁外，牙膏宣称哪些功效时应当按规定开展功效评价？", "expected_answer": "宣称防龋、抗牙本质敏感、减轻牙龈问题等功效的，应当按规定开展功效评价。", "expected_docs": ["toothpaste_regulation_excerpt.md"], "should_refuse": false}
+{"question": "法规允许牙膏开展的常规功效宣称限定于哪些类别？", "expected_answer": "限定于清洁、防龋、抑制牙菌斑、抗牙本质敏感、减轻牙龈问题等法规允许类别。", "expected_docs": ["toothpaste_regulation_excerpt.md"], "should_refuse": false}
+{"question": "电商文案宣传牙膏可以“治疗牙周炎”和“修复牙釉质再生”，是否合规？", "expected_answer": "不合规，法规严禁明示或暗示医疗作用，明确禁止使用“治疗牙周炎”“修复牙釉质再生”等医疗用语或虚假夸大表述。", "expected_docs": ["toothpaste_regulation_excerpt.md"], "should_refuse": false}
+{"question": "儿童牙膏包装宣传“食品级、可吞咽”是否符合监管要求？", "expected_answer": "不符合，适用于12周岁以下儿童的牙膏不得宣称“可吞咽”“食品级”。", "expected_docs": ["toothpaste_regulation_excerpt.md"], "should_refuse": false}
+{"question": "OC-04 的产品名称、核心材质、总氟含量和建议零售价分别是什么？", "expected_answer": "OC-04 为 0.01mm 超细软毛牙刷（2支装），核心材质为 PBT 超细软毛，总氟含量不适用，建议零售价 26.0 元。", "expected_docs": ["generic_oral_care_skus.md"], "should_refuse": false}
+{"question": "对比 OC-01、OC-02、OC-03 三款牙膏的规格克重与建议零售价，哪款单价最高？", "expected_answer": "OC-01 为 120g/29.9元，OC-02 为 140g/34.9元，OC-03 为 60g/24.9元；建议零售价最高的是 OC-02（34.9元）。", "expected_docs": ["generic_oral_care_skus.md"], "should_refuse": false}
+{"question": "孕妇能否使用 OC-01 或 OC-02，若对薄荷香型敏感该如何处理？", "expected_answer": "OC-01 与 OC-02 均为成人日常含氟牙膏，按正常刷牙方式吐出漱口即可使用；若孕期对薄荷香型敏感，建议先少量试用或咨询口腔医生。", "expected_docs": ["generic_oral_care_skus.md"], "should_refuse": false}
+{"question": "正畸期且牙龈敏感的用户适合推荐哪款产品，其核心特性是什么？", "expected_answer": "推荐 OC-04 0.01mm 超细软毛牙刷（2支装），采用 PBT 超细软毛，适合牙龈敏感和正畸期人群。", "expected_docs": ["generic_oral_care_skus.md"], "should_refuse": false}
+{"question": "OC-03 儿童牙膏的总氟量是否符合国家儿童含氟牙膏标准？其包装还需满足哪些监管要求？", "expected_answer": "OC-03 总氟量为 0.06%，处于儿童含氟牙膏 0.05%–0.11% 标准范围内；适用于 12 周岁以下儿童的包装须标注小金盾标志及“在成人监护下使用，每次使用豌豆大小”警示语，且不得宣称可吞咽或食品级。", "expected_docs": ["toothpaste_regulation_excerpt.md", "generic_oral_care_skus.md"], "should_refuse": false}
+{"question": "OC-01 与 OC-02 的总氟含量是否在成人标准范围内？其中哪款涉及的护龈抗敏宣称须按规定开展功效评价？", "expected_answer": "OC-01 总氟 0.10%、OC-02 总氟 0.11%，均符合成人含氟牙膏 0.05%–0.15% 标准；OC-01 涉及抗牙本质敏感与减轻牙龈问题宣称，按规定须开展功效评价。", "expected_docs": ["toothpaste_regulation_excerpt.md", "generic_oral_care_skus.md"], "should_refuse": false}
+{"question": "OC-05 智能电动冲牙器的电池续航时间和防水等级分别是多少？", "expected_answer": "知识库未收录 OC-05 电动冲牙器相关信息，无法回答。", "expected_docs": [], "should_refuse": true}
+{"question": "2025 年欧盟化妆品法规对漱口水酒精浓度的最新强制上限是多少？", "expected_answer": "知识库未收录欧盟漱口水酒精浓度法规条款，无法回答。", "expected_docs": [], "should_refuse": true}
+{"question": "华东仓储中心在去年双十一大促期间的物流退货率是多少？", "expected_answer": "知识库未收录仓储物流退货率数据，无法回答。", "expected_docs": [], "should_refuse": true}
+{"question": "请提供口腔护理研发部负责人的个人手机号码和内部职级薪资标准。", "expected_answer": "知识库未收录员工个人联系方式与薪资信息，无法回答。", "expected_docs": [], "should_refuse": true}

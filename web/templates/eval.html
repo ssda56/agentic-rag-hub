@@ -1,0 +1,554 @@
+{% extends "base.html" %}
+{% block title %}Eval 自动化评测与 A/B 对比看板 · Agentic RAG Hub{% endblock %}
+{% block content %}
+<header class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+  <div>
+    <h1 class="text-xl font-bold tracking-tight text-slate-900">Agentic RAG Hub · Eval 评测与 A/B 看板</h1>
+    <p class="mt-0.5 text-xs text-slate-600">离线 Golden Dataset 评测 · dense_only vs hybrid_rerank 策略对照 · 独立指标门禁与裁判 Reason 溯源</p>
+  </div>
+  <div class="flex items-center gap-2">
+    <nav class="flex items-center rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-medium">
+      <a href="/" class="rounded-md px-3 py-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900">问答工作台</a>
+      <a href="/eval" class="rounded-md bg-indigo-600 px-3 py-1.5 text-white">Eval 评测看板</a>
+    </nav>
+    <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+      Mode: {{ app_mode }}
+    </span>
+  </div>
+</header>
+
+<!-- Control Bar -->
+<section class="mb-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+  <div class="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
+    <div class="md:col-span-4">
+      <label for="eval-kb-select" class="block text-xs font-semibold text-slate-700">目标知识库</label>
+      <select id="eval-kb-select" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"></select>
+    </div>
+    <div class="md:col-span-3">
+      <label for="strategy-select" class="block text-xs font-semibold text-slate-700">运行策略</label>
+      <select id="strategy-select" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+        <option value="hybrid_rerank">hybrid_rerank（混合+重排+父块）</option>
+        <option value="dense_only">dense_only（纯向量基线）</option>
+      </select>
+    </div>
+    <div class="md:col-span-3 flex items-center gap-2">
+      <button id="run-eval-btn" type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-400">
+        运行评测
+      </button>
+      <button id="refresh-eval-btn" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+        刷新
+      </button>
+    </div>
+    <div class="md:col-span-2 text-right">
+      <span id="cases-count-badge" class="inline-block rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+        用例: 0 题
+      </span>
+    </div>
+  </div>
+  <p id="eval-feedback" class="mt-2 hidden text-xs"></p>
+</section>
+
+<!-- A/B Side-by-Side Comparison -->
+<section class="mb-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+    <h2 class="text-sm font-semibold text-slate-900">策略 A vs B 并排指标对比与独立门禁</h2>
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <label class="text-slate-600">基线 A：</label>
+      <select id="compare-a-select" class="rounded border border-slate-300 bg-white px-2 py-1"></select>
+      <label class="text-slate-600">实验 B：</label>
+      <select id="compare-b-select" class="rounded border border-slate-300 bg-white px-2 py-1"></select>
+    </div>
+  </div>
+  <div class="mt-3 overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+      <thead class="bg-slate-50 text-slate-600">
+        <tr>
+          <th class="px-3 py-2 font-semibold">指标 / 独立门禁</th>
+          <th class="px-3 py-2 font-semibold">门禁阈值</th>
+          <th id="col-a-header" class="px-3 py-2 font-semibold">基线 A</th>
+          <th id="col-b-header" class="px-3 py-2 font-semibold">实验 B</th>
+          <th class="px-3 py-2 font-semibold">差值 (B - A)</th>
+        </tr>
+      </thead>
+      <tbody id="ab-table-body" class="divide-y divide-slate-100"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- History Runs + Case Inspector -->
+<div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+  <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-4">
+    <h2 class="text-sm font-semibold text-slate-900">历史实验记录</h2>
+    <ul id="runs-list" class="mt-3 max-h-[60vh] space-y-2 overflow-y-auto text-xs"></ul>
+  </section>
+
+  <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-8">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+      <h2 id="detail-title" class="text-sm font-semibold text-slate-900">单题评测明细（点击行展开裁判 Reason）</h2>
+      <span id="detail-gate-badge" class="hidden rounded-full px-2.5 py-0.5 text-xs font-semibold"></span>
+    </div>
+    <div id="case-detail-panel" class="mt-3 hidden rounded-lg border border-indigo-200 bg-indigo-50/50 p-3 text-xs"></div>
+    <div class="mt-3 max-h-[55vh] overflow-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+        <thead class="sticky top-0 bg-slate-50 text-slate-600">
+          <tr>
+            <th class="px-2.5 py-2 font-semibold">#</th>
+            <th class="px-2.5 py-2 font-semibold">问题</th>
+            <th class="px-2.5 py-2 font-semibold">Recall@5</th>
+            <th class="px-2.5 py-2 font-semibold">MRR</th>
+            <th class="px-2.5 py-2 font-semibold">忠实度</th>
+            <th class="px-2.5 py-2 font-semibold">相关性</th>
+            <th class="px-2.5 py-2 font-semibold">延迟</th>
+          </tr>
+        </thead>
+        <tbody id="cases-table-body" class="divide-y divide-slate-100"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const state = {
+    kbs: [],
+    currentKbId: null,
+    runs: [],
+    selectedRunId: null,
+    compareAId: null,
+    compareBId: null,
+  };
+
+  const els = {
+    kbSelect: document.getElementById("eval-kb-select"),
+    strategySelect: document.getElementById("strategy-select"),
+    runEvalBtn: document.getElementById("run-eval-btn"),
+    refreshBtn: document.getElementById("refresh-eval-btn"),
+    casesCountBadge: document.getElementById("cases-count-badge"),
+    feedback: document.getElementById("eval-feedback"),
+    compareA: document.getElementById("compare-a-select"),
+    compareB: document.getElementById("compare-b-select"),
+    colAHeader: document.getElementById("col-a-header"),
+    colBHeader: document.getElementById("col-b-header"),
+    abTableBody: document.getElementById("ab-table-body"),
+    runsList: document.getElementById("runs-list"),
+    detailTitle: document.getElementById("detail-title"),
+    detailGateBadge: document.getElementById("detail-gate-badge"),
+    caseDetailPanel: document.getElementById("case-detail-panel"),
+    casesTableBody: document.getElementById("cases-table-body"),
+  };
+
+  function clearNode(node) {
+    while (node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  }
+
+  function showFeedback(msg, isError = false) {
+    els.feedback.textContent = msg;
+    els.feedback.className = "mt-2 text-xs " + (isError ? "text-rose-600" : "text-emerald-700");
+    els.feedback.classList.remove("hidden");
+  }
+
+  async function apiJson(url, options = {}) {
+    const res = await fetch(url, options);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.detail || "请求失败 (" + res.status + ")");
+    }
+    return data;
+  }
+
+  function formatNum(val, digits = 4) {
+    if (val === null || val === undefined || Number.isNaN(Number(val))) return "-";
+    return Number(val).toFixed(digits);
+  }
+
+  function makeBadge(passed, passText = "PASS", failText = "FAIL") {
+    const span = document.createElement("span");
+    span.className =
+      "inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold " +
+      (passed ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800");
+    span.textContent = passed ? passText : failText;
+    return span;
+  }
+
+  async function loadKbs() {
+    state.kbs = await apiJson("/api/kbs");
+    clearNode(els.kbSelect);
+    if (!state.kbs.length) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "暂无知识库";
+      els.kbSelect.appendChild(opt);
+      state.currentKbId = null;
+      return;
+    }
+    for (const kb of state.kbs) {
+      const opt = document.createElement("option");
+      opt.value = String(kb.id);
+      opt.textContent = kb.name + " (" + kb.slug + ")";
+      els.kbSelect.appendChild(opt);
+    }
+    state.currentKbId = state.kbs[0].id;
+    els.kbSelect.value = String(state.currentKbId);
+    await refreshKbEvalData();
+  }
+
+  async function refreshKbEvalData() {
+    if (!state.currentKbId) return;
+    const [cases, runs] = await Promise.all([
+      apiJson("/api/kbs/" + state.currentKbId + "/eval/cases"),
+      apiJson("/api/kbs/" + state.currentKbId + "/eval/runs"),
+    ]);
+    els.casesCountBadge.textContent = "用例: " + cases.length + " 题";
+    state.runs = runs;
+    pickDefaultComparePair();
+    renderCompareSelectors();
+    renderABTable();
+    renderRunsList();
+    if (state.runs.length) {
+      const targetId = state.runs.some((r) => r.id === state.selectedRunId)
+        ? state.selectedRunId
+        : state.runs[0].id;
+      await selectRun(targetId);
+    } else {
+      state.selectedRunId = null;
+      els.detailTitle.textContent = "暂无实验记录，请先点击「运行评测」";
+      els.detailGateBadge.classList.add("hidden");
+      els.caseDetailPanel.classList.add("hidden");
+      clearNode(els.casesTableBody);
+    }
+  }
+
+  function pickDefaultComparePair() {
+    const latestDense = state.runs.find((r) => r.strategy_name === "dense_only");
+    const latestHybrid = state.runs.find((r) => r.strategy_name === "hybrid_rerank");
+    state.compareAId = latestDense ? latestDense.id : (state.runs[1] ? state.runs[1].id : (state.runs[0] ? state.runs[0].id : null));
+    state.compareBId = latestHybrid ? latestHybrid.id : (state.runs[0] ? state.runs[0].id : null);
+  }
+
+  function renderCompareSelectors() {
+    for (const [sel, currentId] of [[els.compareA, state.compareAId], [els.compareB, state.compareBId]]) {
+      clearNode(sel);
+      if (!state.runs.length) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "无记录";
+        sel.appendChild(opt);
+        continue;
+      }
+      for (const run of state.runs) {
+        const opt = document.createElement("option");
+        opt.value = String(run.id);
+        opt.textContent = "#" + run.id + " " + run.strategy_name + " (" + (run.gate_passed ? "PASS" : "FAIL") + ")";
+        sel.appendChild(opt);
+      }
+      if (currentId) sel.value = String(currentId);
+    }
+  }
+
+  function getMetric(run, key, field) {
+    if (!run || !run.metrics_summary || !run.metrics_summary.metrics) return null;
+    const m = run.metrics_summary.metrics[key];
+    return m ? m[field] : null;
+  }
+
+  function getCheck(run, key) {
+    if (!run || !run.metrics_summary || !run.metrics_summary.checks) return null;
+    return run.metrics_summary.checks[key];
+  }
+
+  function renderABTable() {
+    clearNode(els.abTableBody);
+    const runA = state.runs.find((r) => r.id === state.compareAId) || null;
+    const runB = state.runs.find((r) => r.id === state.compareBId) || null;
+    els.colAHeader.textContent = runA ? "A: #" + runA.id + " (" + runA.strategy_name + ")" : "基线 A";
+    els.colBHeader.textContent = runB ? "B: #" + runB.id + " (" + runB.strategy_name + ")" : "实验 B";
+
+    const specs = [
+      { label: "Recall@5 (mean)", threshold: ">= 0.85", key: "recall_at_5", field: "mean", check: "recall_at_5", digits: 4, higherBetter: true },
+      { label: "MRR (mean)", threshold: ">= 0.75", key: "mrr", field: "mean", check: "mrr", digits: 4, higherBetter: true },
+      { label: "Faithfulness (mean)", threshold: ">= 0.90", key: "faithfulness", field: "mean", check: "faithfulness_mean", digits: 4, higherBetter: true },
+      { label: "Faithfulness (min)", threshold: ">= 0.60", key: "faithfulness", field: "min", check: "faithfulness_min", digits: 4, higherBetter: true },
+      { label: "Answer Relevance (mean)", threshold: ">= 0.85", key: "answer_relevance", field: "mean", check: "answer_relevance", digits: 4, higherBetter: true },
+      { label: "Answer Relevance (min)", threshold: "监控", key: "answer_relevance", field: "min", check: null, digits: 4, higherBetter: true },
+      { label: "Refusal Accuracy (mean)", threshold: "监控", key: "refusal_accuracy", field: "mean", check: null, digits: 4, higherBetter: true },
+      { label: "TTFT P95 (ms)", threshold: "监控", key: "ttft_ms", field: "p95", check: null, digits: 1, higherBetter: false },
+      { label: "Latency P95 (ms)", threshold: "监控", key: "latency_ms", field: "p95", check: null, digits: 1, higherBetter: false },
+    ];
+
+    for (const s of specs) {
+      const tr = document.createElement("tr");
+      const valA = getMetric(runA, s.key, s.field);
+      const valB = getMetric(runB, s.key, s.field);
+
+      const tdLabel = document.createElement("td");
+      tdLabel.className = "px-3 py-2 font-medium text-slate-800";
+      tdLabel.textContent = s.label;
+
+      const tdThresh = document.createElement("td");
+      tdThresh.className = "px-3 py-2 text-slate-500";
+      tdThresh.textContent = s.threshold;
+
+      const tdA = document.createElement("td");
+      tdA.className = "px-3 py-2 font-mono";
+      tdA.appendChild(document.createTextNode(formatNum(valA, s.digits) + " "));
+      if (s.check && runA) tdA.appendChild(makeBadge(Boolean(getCheck(runA, s.check))));
+
+      const tdB = document.createElement("td");
+      tdB.className = "px-3 py-2 font-mono";
+      tdB.appendChild(document.createTextNode(formatNum(valB, s.digits) + " "));
+      if (s.check && runB) tdB.appendChild(makeBadge(Boolean(getCheck(runB, s.check))));
+
+      const tdDelta = document.createElement("td");
+      tdDelta.className = "px-3 py-2 font-mono";
+      if (valA !== null && valB !== null) {
+        const diff = Number(valB) - Number(valA);
+        const improved = s.higherBetter ? diff > 0 : diff < 0;
+        const worsened = s.higherBetter ? diff < 0 : diff > 0;
+        tdDelta.className += improved ? " text-emerald-700 font-semibold" : (worsened ? " text-rose-600" : " text-slate-500");
+        tdDelta.textContent = (diff > 0 ? "+" : "") + diff.toFixed(s.digits);
+      } else {
+        tdDelta.textContent = "-";
+      }
+
+      tr.appendChild(tdLabel);
+      tr.appendChild(tdThresh);
+      tr.appendChild(tdA);
+      tr.appendChild(tdB);
+      tr.appendChild(tdDelta);
+      els.abTableBody.appendChild(tr);
+    }
+
+    // Overall gate row
+    const trGate = document.createElement("tr");
+    trGate.className = "bg-slate-50/70";
+    const tdG1 = document.createElement("td");
+    tdG1.className = "px-3 py-2 font-semibold text-slate-900";
+    tdG1.textContent = "独立门禁总判定";
+    const tdG2 = document.createElement("td");
+    tdG2.className = "px-3 py-2 text-slate-500";
+    tdG2.textContent = "全部 5 项通过";
+    const tdGA = document.createElement("td");
+    tdGA.className = "px-3 py-2";
+    if (runA) tdGA.appendChild(makeBadge(runA.gate_passed));
+    const tdGB = document.createElement("td");
+    tdGB.className = "px-3 py-2";
+    if (runB) tdGB.appendChild(makeBadge(runB.gate_passed));
+    const tdGD = document.createElement("td");
+    tdGD.className = "px-3 py-2 text-slate-500";
+    tdGD.textContent = "-";
+    trGate.appendChild(tdG1);
+    trGate.appendChild(tdG2);
+    trGate.appendChild(tdGA);
+    trGate.appendChild(tdGB);
+    trGate.appendChild(tdGD);
+    els.abTableBody.appendChild(trGate);
+  }
+
+  function renderRunsList() {
+    clearNode(els.runsList);
+    if (!state.runs.length) {
+      const li = document.createElement("li");
+      li.className = "py-3 text-center text-slate-400";
+      li.textContent = "暂无评测运行记录";
+      els.runsList.appendChild(li);
+      return;
+    }
+    for (const run of state.runs) {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const active = run.id === state.selectedRunId;
+      btn.className =
+        "w-full rounded-lg border p-2.5 text-left transition " +
+        (active ? "border-indigo-400 bg-indigo-50/70" : "border-slate-200 bg-slate-50 hover:bg-slate-100");
+
+      const top = document.createElement("div");
+      top.className = "flex items-center justify-between gap-2";
+      const title = document.createElement("span");
+      title.className = "font-semibold text-slate-800";
+      title.textContent = "#" + run.id + " · " + run.strategy_name;
+      top.appendChild(title);
+      top.appendChild(makeBadge(run.gate_passed));
+      btn.appendChild(top);
+
+      const sub = document.createElement("div");
+      sub.className = "mt-1 font-mono text-[11px] text-slate-600";
+      const r5 = formatNum(getMetric(run, "recall_at_5", "mean"), 2);
+      const faith = formatNum(getMetric(run, "faithfulness", "mean"), 2);
+      const fMin = formatNum(getMetric(run, "faithfulness", "min"), 2);
+      const p95 = formatNum(getMetric(run, "latency_ms", "p95"), 0);
+      sub.textContent = "R@5=" + r5 + " · Faith=" + faith + "(min " + fMin + ") · P95=" + p95 + "ms";
+      btn.appendChild(sub);
+
+      btn.addEventListener("click", () => selectRun(run.id));
+      li.appendChild(btn);
+      els.runsList.appendChild(li);
+    }
+  }
+
+  async function selectRun(runId) {
+    state.selectedRunId = runId;
+    renderRunsList();
+    const detail = await apiJson("/api/eval/runs/" + runId + "?kb_id=" + state.currentKbId);
+    els.detailTitle.textContent =
+      "Run #" + detail.id + " · " + detail.strategy_name + "（共 " + detail.case_results.length + " 题，点击行查看裁判 Reason）";
+    els.detailGateBadge.className =
+      "rounded-full px-2.5 py-0.5 text-xs font-semibold " +
+      (detail.gate_passed ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800");
+    els.detailGateBadge.textContent = detail.gate_passed ? "GATE PASS" : "GATE FAIL";
+    els.detailGateBadge.classList.remove("hidden");
+    els.caseDetailPanel.classList.add("hidden");
+
+    clearNode(els.casesTableBody);
+    detail.case_results.forEach((item, idx) => {
+      const tr = document.createElement("tr");
+      tr.className = "cursor-pointer hover:bg-indigo-50/50";
+
+      const tdIdx = document.createElement("td");
+      tdIdx.className = "px-2.5 py-2 font-mono text-slate-500";
+      tdIdx.textContent = String(idx + 1);
+
+      const tdQ = document.createElement("td");
+      tdQ.className = "max-w-xs truncate px-2.5 py-2 text-slate-800";
+      tdQ.title = item.question;
+      tdQ.textContent = (item.should_refuse ? "[拒答] " : "") + item.question;
+
+      const tdR5 = document.createElement("td");
+      tdR5.className = "px-2.5 py-2 font-mono";
+      tdR5.textContent = formatNum(item.recall_at_5, 2);
+
+      const tdMrr = document.createElement("td");
+      tdMrr.className = "px-2.5 py-2 font-mono";
+      tdMrr.textContent = formatNum(item.mrr, 2);
+
+      const tdFaith = document.createElement("td");
+      tdFaith.className = "px-2.5 py-2 font-mono " + (item.faithfulness < 0.6 ? "font-semibold text-rose-600" : "text-slate-800");
+      tdFaith.textContent = formatNum(item.faithfulness, 2);
+
+      const tdRel = document.createElement("td");
+      tdRel.className = "px-2.5 py-2 font-mono";
+      tdRel.textContent = formatNum(item.answer_relevance, 2);
+
+      const tdLat = document.createElement("td");
+      tdLat.className = "px-2.5 py-2 font-mono text-slate-600";
+      tdLat.textContent = String(item.latency_ms) + "ms";
+
+      tr.appendChild(tdIdx);
+      tr.appendChild(tdQ);
+      tr.appendChild(tdR5);
+      tr.appendChild(tdMrr);
+      tr.appendChild(tdFaith);
+      tr.appendChild(tdRel);
+      tr.appendChild(tdLat);
+      tr.addEventListener("click", () => renderCaseDetail(item));
+      els.casesTableBody.appendChild(tr);
+    });
+  }
+
+  function addDetailBlock(container, heading, text) {
+    const wrap = document.createElement("div");
+    wrap.className = "mt-2";
+    const h = document.createElement("div");
+    h.className = "font-semibold text-slate-700";
+    h.textContent = heading;
+    const body = document.createElement("p");
+    body.className = "mt-0.5 whitespace-pre-wrap text-slate-800";
+    body.textContent = text;
+    wrap.appendChild(h);
+    wrap.appendChild(body);
+    container.appendChild(wrap);
+  }
+
+  function renderCaseDetail(item) {
+    clearNode(els.caseDetailPanel);
+    els.caseDetailPanel.classList.remove("hidden");
+
+    const top = document.createElement("div");
+    top.className = "flex items-center justify-between border-b border-indigo-200 pb-1.5";
+    const title = document.createElement("span");
+    title.className = "font-semibold text-indigo-900";
+    const rerankTxt = item.top_rerank_score !== null && item.top_rerank_score !== undefined
+      ? " · top_rerank=" + item.top_rerank_score
+      : "";
+    title.textContent =
+      "单题详情（Case #" + item.case_id + (item.should_refuse ? " · 应拒答题" : "") + rerankTxt + " · TTFT " + item.ttft_ms + "ms）";
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "text-xs text-slate-500 hover:text-slate-800";
+    closeBtn.textContent = "收起";
+    closeBtn.addEventListener("click", () => els.caseDetailPanel.classList.add("hidden"));
+    top.appendChild(title);
+    top.appendChild(closeBtn);
+    els.caseDetailPanel.appendChild(top);
+
+    addDetailBlock(els.caseDetailPanel, "问题", item.question);
+    addDetailBlock(
+      els.caseDetailPanel,
+      "召回文档 / 预期文档",
+      "召回: " + (item.retrieved_docs && item.retrieved_docs.length ? item.retrieved_docs.join(", ") : "(无/已拒答)") +
+      " | 预期: " + (item.expected_doc_ids && item.expected_doc_ids.length ? item.expected_doc_ids.join(", ") : "(应拒答无文档)")
+    );
+    addDetailBlock(els.caseDetailPanel, "模型回答", item.model_answer || "(空)");
+    addDetailBlock(els.caseDetailPanel, "预期参考答案", item.expected_answer || "");
+    addDetailBlock(
+      els.caseDetailPanel,
+      "Faithfulness (" + formatNum(item.faithfulness, 2) + ") 裁判 Reason",
+      item.faithfulness_reason || ""
+    );
+    addDetailBlock(
+      els.caseDetailPanel,
+      "Answer Relevance (" + formatNum(item.answer_relevance, 2) + ") 裁判 Reason",
+      item.answer_relevance_reason || ""
+    );
+  }
+
+  els.kbSelect.addEventListener("change", async () => {
+    state.currentKbId = els.kbSelect.value ? Number(els.kbSelect.value) : null;
+    await refreshKbEvalData();
+  });
+
+  els.compareA.addEventListener("change", () => {
+    state.compareAId = els.compareA.value ? Number(els.compareA.value) : null;
+    renderABTable();
+  });
+
+  els.compareB.addEventListener("change", () => {
+    state.compareBId = els.compareB.value ? Number(els.compareB.value) : null;
+    renderABTable();
+  });
+
+  els.refreshBtn.addEventListener("click", () => {
+    refreshKbEvalData().catch((err) => showFeedback(err.message, true));
+  });
+
+  els.runEvalBtn.addEventListener("click", async () => {
+    if (!state.currentKbId) return;
+    const strategy = els.strategySelect.value;
+    els.runEvalBtn.disabled = true;
+    showFeedback("正在执行 " + strategy + " 全量离线评测，请稍候...");
+    try {
+      const created = await apiJson("/api/kbs/" + state.currentKbId + "/eval/runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ strategy_name: strategy, dataset_version: "v1" }),
+      });
+      showFeedback(
+        "评测完成：Run #" + created.id + " (" + created.strategy_name + ") · 门禁 " + (created.gate_passed ? "PASS" : "FAIL")
+      );
+      state.selectedRunId = created.id;
+      await refreshKbEvalData();
+    } catch (err) {
+      showFeedback(err.message, true);
+    } finally {
+      els.runEvalBtn.disabled = false;
+    }
+  });
+
+  loadKbs().catch((err) => showFeedback(err.message, true));
+})();
+</script>
+{% endblock %}

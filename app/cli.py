@@ -24,6 +24,7 @@ from app.db.models import (
     ParentChunk,
 )
 from app.db.session import AsyncSessionLocal, engine
+from app.eval.runner import SUPPORTED_STRATEGIES, EvalRunner, StrategyName
 from app.ingestion.chunker import compute_file_sha256
 from app.ingestion.pipeline import DEFAULT_UPLOADS_DIR, process_document, save_document_bytes
 from app.retrieval.embedder import BailianEmbedder, EmbedderProtocol
@@ -252,6 +253,34 @@ async def _run_seed_demo_cli() -> int:
         await engine.dispose()
 
 
+async def _run_eval_cli(
+    kb_id: int,
+    strategy: StrategyName,
+    dataset_version: str,
+) -> int:
+    configure_logging()
+    try:
+        runner = EvalRunner()
+        run_row = await runner.run(
+            kb_id=kb_id,
+            strategy_name=strategy,
+            dataset_version=dataset_version,
+        )
+        logger.info(
+            "cli_run_eval_finished",
+            run_id=run_row.id,
+            kb_id=run_row.kb_id,
+            strategy=run_row.strategy_name,
+            gate_passed=run_row.gate_passed,
+            metrics=run_row.metrics_summary.get("metrics"),
+            checks=run_row.metrics_summary.get("checks"),
+        )
+        return 0
+    finally:
+        close_qdrant_clients()
+        await engine.dispose()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m app.cli",
@@ -262,6 +291,24 @@ def build_parser() -> argparse.ArgumentParser:
         "seed-demo",
         help="Idempotently seed the demo knowledge base, documents, embeddings, and eval cases.",
     )
+    eval_parser = subparsers.add_parser(
+        "run-eval",
+        help="Run offline A/B RAG evaluation on a knowledge base and persist metrics to eval_runs.",
+    )
+    eval_parser.add_argument("--kb-id", type=int, required=True, help="Target knowledge base ID.")
+    eval_parser.add_argument(
+        "--strategy",
+        type=str,
+        required=True,
+        choices=list(SUPPORTED_STRATEGIES),
+        help="Retrieval strategy to evaluate.",
+    )
+    eval_parser.add_argument(
+        "--dataset-version",
+        type=str,
+        default="v1",
+        help="Eval dataset version (default: v1).",
+    )
     return parser
 
 
@@ -270,6 +317,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "seed-demo":
         return asyncio.run(_run_seed_demo_cli())
+    if args.command == "run-eval":
+        return asyncio.run(
+            _run_eval_cli(
+                kb_id=args.kb_id,
+                strategy=args.strategy,
+                dataset_version=args.dataset_version,
+            )
+        )
     parser.error(f"Unknown command: {args.command}")
     return 2
 
