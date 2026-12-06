@@ -9,11 +9,30 @@ services:
       - ../.env
     environment:
       APP_MODE: prod
+    volumes:
+      - uploads_data:/app/data/uploads
     depends_on:
       - redis
       - qdrant
     expose:
       - "8000"
+
+  worker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: agentic-rag-worker
+    restart: unless-stopped
+    command: ["uv", "run", "arq", "app.worker.WorkerSettings"]
+    env_file:
+      - ../.env
+    environment:
+      APP_MODE: prod
+    volumes:
+      - uploads_data:/app/data/uploads
+    depends_on:
+      - redis
+      - qdrant
 
   redis:
     image: redis:7-alpine
@@ -41,3 +60,4 @@ services:
 
 volumes:
   qdrant_data:
+  uploads_data:
