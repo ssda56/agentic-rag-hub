@@ -1,19 +1,45 @@
-# agentic-rag-hub
+# Agentic RAG Hub
+
+**可溯源的知识库问答与 RAG 评测平台** · 产品手册对比、法规检索与营销文案合规审查
 
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Pydantic AI](https://img.shields.io/badge/Pydantic%20AI-Agent-E92063)](https://ai.pydantic.dev/)
 [![MySQL 8.4](https://img.shields.io/badge/MySQL-8.4%20LTS-4479A1?logo=mysql&logoColor=white)](https://www.mysql.com/)
 [![Qdrant](https://img.shields.io/badge/Qdrant-Vector%20DB-DC244C)](https://qdrant.tech/)
+
+用户问「三款牙膏哪款单支价格最高？」时，可以从回答中的 `[1]` 打开产品手册，逐行核对价格。遇到误拒答，还能从检索过程查看工具参数与重排分，再到评测中心比较两次实验的答案和裁判理由。
+
+![知识问答界面，左侧切换会话，中间对比三款产品，右侧核对引用原表](docs/showcase/chat-1440.png)
+
+[文档管理](docs/showcase/docs-1440.png) · [评测中心](docs/showcase/eval-1440.png) · [手机端问答](docs/showcase/chat-390.png) · [评测方法](docs/eval-methodology.md) · [浏览器回归脚本](scripts/browser_smoke.py)
+
+> 截图来自浏览器回归测试，业务响应为模拟数据。下方实验结果来自仓库记录的 23 题历史评测。
+
+### 一张表格为什么会导致误拒答？
+
+第 15 题需要同时读取多行 SKU 数据。原来的分块方式拆开了表格，最高重排分只有 **0.2108**。保留完整表格后，得分升至 **0.3323**，仍低于 0.35 的拒答阈值。再保留章节标题后，得分达到 **0.3776**，系统恢复作答。
+
+| 工程问题 | 实现与验证 |
+| --- | --- |
+| 如何保留表格语义？ | [结构感知分块](app/ingestion/chunker.py)保留标题与表格，再结合向量检索、BM25 和重排。 |
+| 如何核对回答依据？ | [流式问答](app/api/chat.py)按轮次返回工具调用和引用，前端支持展开父块原文、查看首字耗时与总耗时。 |
+| 如何发现平均值掩盖的错误？ | [独立门禁](app/eval/metrics.py)同时检查忠实度均值和最低值，评测页面按题目对齐两次实验。 |
+
+从纯向量基线到修复后的混合检索，5 道库外问题的正确拒答数从 **0/5 提高到 5/5**，端到端 P95 延迟也从 **7.28 秒增加到 10.59 秒**。这组实验同时改变了检索策略和分块方式，结果仅代表该题集。
+
+<details>
+<summary>部署与运行环境</summary>
+
 [![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)](https://redis.io/)
 [![ARQ](https://img.shields.io/badge/ARQ-Async%20Worker-2B5B84)](https://arq-docs.helpmanual.io/)
 [![Nginx](https://img.shields.io/badge/Nginx-SSE%20Zero--Buffer-009639?logo=nginx&logoColor=white)](https://nginx.org/)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 [![Pandas](https://img.shields.io/badge/Pandas-Eval%20Metrics-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org/)
 
-通用多租户 **Agentic RAG 知识库与自动化评测平台**。面向法规合规审查与结构化产品手册问答场景，完整贯通 **多格式文档异步摄入（原子表格父子分块） → Qdrant + `jieba` BM25 混合检索与百炼 Rerank 重排 → Pydantic AI 多轮工具调用与 SSE 溯源流式工作台 → 离线 LLM-as-a-Judge 自动化评测与 A/B 独立门禁看板**，同时支持 **Windows 本地零 Docker 开发模式（`APP_MODE=local`）** 与 **2C4G 5 服务生产编排（`APP_MODE=prod`）**。
+本地使用嵌入式 Qdrant 和进程内异步队列。生产环境通过 Docker Compose 编排 FastAPI、独立 Qdrant、Redis、ARQ Worker 和 Nginx，使用外部 MySQL 8.4 存储业务数据。
 
----
+</details>
 
 ## 系统架构（端到端三闭环）
 
@@ -96,8 +122,11 @@ uv run uvicorn app.main:app --reload
 ```
 
 打开浏览器访问：
-- 问答与文档摄入工作台：`http://127.0.0.1:8000/`
-- Eval 自动化评测与 A/B 看板：`http://127.0.0.1:8000/eval`
+- [知识问答](http://127.0.0.1:8000/) 支持新建知识库、切换会话、流式回答和逐轮溯源。点击回答中的 `[1]` 核对原文，点击「检索过程」查看工具参数与耗时。中断后可重新编辑问题，系统不会自动重发。
+- [文档管理](http://127.0.0.1:8000/#documents) 提供上传、去重反馈、索引状态和删除操作。问答与文档管理共用当前会话。
+- [评测中心](http://127.0.0.1:8000/eval) 按当前知识库选择历史实验。点击题目查看两组回答与裁判理由。「运行评测」会在确认后调用模型评测 v1 用例，可能产生费用。
+
+在已安装 Edge 的环境中，可运行 `uv run --with playwright python -m scripts.browser_smoke` 检查六种视口下的页面与关键交互。浏览器读取 FastAPI 返回的模板及静态文件，业务接口使用测试数据，不访问数据库或模型服务。设置环境变量 `RAG_UI_OUTPUT` 为截图目录可保存桌面和手机截图。默认不加载外部 CDN，可设置 `RAG_UI_TAILWIND` 为本地 Tailwind CDN 脚本路径复测样式。
 - 服务健康检查：`http://127.0.0.1:8000/health`
 
 ### 常用 CLI 与验证命令

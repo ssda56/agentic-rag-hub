@@ -2,13 +2,28 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Agentic RAG Hub · 知识库与评测平台{% endblock %}</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>{% block title %}知识问答{% endblock %} · Agentic RAG Hub</title>
+  <script defer src="https://cdn.tailwindcss.com" onload="if (window.tailwind) tailwind.config = { corePlugins: { preflight: false } }"></script>
+  <link rel="stylesheet" href="/static/workbench.css">
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
-  <main class="mx-auto max-w-7xl px-4 py-6">
-    {% block content %}{% endblock %}
-  </main>
+<body class="antialiased">
+<div class="app"><aside class="side"><div class="brand"><span class="mark"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5"/></svg></span>Agentic RAG Hub</div>
+<div class="nav"><a id="nav-0" href="/"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 4h18v13H9l-6 4z M8 9h8 M8 13h4"/></svg> 知识问答</a><a id="nav-1" href="/#documents"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6 M9 16h5"/></svg> 文档管理</a><a id="nav-2" href="/eval"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 3v18h18 M8 16v-5 M13 16V5 M18 16V8"/></svg> 评测中心</a></div>
+{% block sidebar %}{% endblock %}
+<div class="foot"><div class="row"><span class="ok">{{ app_mode }}</span> <small>运行环境</small></div></div>
+</aside>
+<main class="shell">
+  <header class="space">
+    <div class="row">
+      <select id="kb-select" aria-label="当前知识库"><option value="">加载知识库…</option></select>
+      {% block create %}{% endblock %}
+    </div>
+    {% block actions %}{% endblock %}
+  </header>
+  <script src="/static/shared.js"></script>
+  {% block content %}{% endblock %}
+</main>
+</div>
 </body>
 </html>
