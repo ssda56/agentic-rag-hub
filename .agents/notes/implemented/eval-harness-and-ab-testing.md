@@ -7,7 +7,7 @@
 - **品牌中性黄金评测集**（`data/demo_docs/golden_eval_sample.jsonl`）：共 23 题（保留原 5 题 + 扩充 18 题），覆盖法规精确数值、SKU 表格多字段对比、电商违禁词合规审校、跨文档多条件综合问答及 5 道 `should_refuse: true` 应拒答题；由 `seed-demo` 幂等同步至 `eval_cases`。
 - **LLM-as-a-Judge 裁判器**（`app/eval/judge.py`）：调用 DeepSeek OpenAI 兼容接口（`temperature=0` + `response_format=json_object`），通过 Pydantic v2 `JudgeScore` 严格校验 `faithfulness`（0–1 + 简体中文 `reason`）与 `answer_relevance`（0–1 + 简体中文 `reason`）；针对 `should_refuse=true` 题目启用专属拒答裁判 Prompt 与确定性引用护栏，防止口头拒答却附带无关引用角标漏网。
 - **A/B 策略实验运行器与指标聚合**（`app/eval/runner.py`、`app/eval/metrics.py`）：内置 `dense_only`（纯 Qdrant 向量 Top-5，关闭 BM25/Rerank/父块扩展/拒答门禁）与 `hybrid_rerank`（Qdrant Top-20 + `jieba` BM25 Top-20 + RRF + `gte-rerank-v2` Top-5 + 父块扩展 + `0.35` 拒答阈值）两种受控对照策略，统一使用流式 DeepSeek 回答生成器采集真实 TTFT 与总延迟，复用 `summarize_eval_cases` 计算 5 项独立门禁（`Recall@5 >= 0.85`、`MRR >= 0.75`、`Faithfulness mean >= 0.90`、`Faithfulness min >= 0.60`、`Answer Relevance >= 0.85`）并持久化至 `eval_runs`。
-- **评测 API、CLI 与 `/eval` 看板**（`app/api/eval.py`、`app/cli.py`、`web/templates/eval.html`）：提供 `GET/POST /api/kbs/{kb_id}/eval/cases`、`POST/GET /api/kbs/{kb_id}/eval/runs`、`GET /api/eval/runs/{run_id}`、`uv run python -m app.cli run-eval --kb-id <id> --strategy <dense_only|hybrid_rerank>` 及无打包器、零 `innerHTML` 的 `/eval` 策略对比看板（与 `/` 顶部互通导航）。
+- **评测 API、CLI 与 `/eval` 看板**（`app/api/eval.py`、`app/cli.py`、`web/templates/eval.html`）：提供 `GET/POST /api/kbs/{kb_id}/eval/cases`、`POST/GET /api/kbs/{kb_id}/eval/runs`、`GET /api/eval/runs/{run_id}`、`uv run python -m app.cli run-eval --kb-id <id> --strategy <dense_only|hybrid_rerank>` 及无打包器、零 `innerHTML` 的 `/eval` 策略对比看板（与 `/` 共用导航）。
 
 ## 关键设计决策
 
@@ -45,3 +45,8 @@
 | **Case #15 Top Rerank** | `>= 0.35` | N/A | `0.2108`（误拒答） | **`0.3776`（命中）** |
 | **TTFT P95 / Latency P95** | 监控 | `6530.8 ms` / `7281.4 ms` | `6662.1 ms` / `9209.4 ms` | `8151.4 ms` / `10591.8 ms` |
 | **独立门禁总判定** | 5 项全过 | **FAIL** | **PASS** | **PASS** |
+
+## 评测中心的比较约束
+
+- `web/static/evaluation.js` 使用带知识库参数的详情接口，按题目 ID、问题与参考字段匹配，只有题集及版本一致时展示整体差值。单次运行只展示一列，未匹配题目单列。
+- 门禁结果直接读取服务端的独立检查值。拒答正误变化仅适用于两个结果都包含明确判定的题，禁止以均值门槛推导单题通过状态。重排分与拒答阈值来自各自实验记录，不能套用演示库固定值。
